@@ -1,0 +1,231 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InstaScope V2</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1020;color:white;font-family:Arial;padding:18px}
+header{text-align:center;padding:22px}
+h1{color:#c69cff}
+.card{background:#182139;border:1px solid #35415d;border-radius:14px;padding:17px;margin:14px 0}
+input,select{width:100%;padding:13px;margin:7px 0;background:#0c1528;color:white;border:1px solid #52617e;border-radius:8px}
+button{padding:13px;border:0;border-radius:8px;background:#9149e9;color:white;font-weight:bold;margin:5px 0;cursor:pointer}
+.secondary{background:#34415d}
+button:active{opacity:.8}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#25314c;padding:13px;border-radius:9px}
+small{color:#b3bfd4}
+.value{font-size:22px;font-weight:bold;margin-top:5px}
+table{width:100%;border-collapse:collapse;margin-top:15px;font-size:13px}
+td,th{padding:9px;border-bottom:1px solid #46516a;text-align:left}
+.scroll{overflow-x:auto}
+.bar{height:10px;background:#9149e9;border-radius:10px;margin:7px 0}
+.notice{color:#b9c6db;font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+<h1>◎ InstaScope V2</h1>
+<small>Advanced Public Profile Analytics</small>
+</header>
+
+<div class="card">
+<h3>Profile Analyzer</h3>
+<input id="username" placeholder="Instagram username">
+<button onclick="analyze()">Analyze Profile</button>
+<button class="secondary" onclick="openProfile()">Open Instagram</button>
+<p id="message"></p>
+</div>
+
+<div class="card">
+<h3>Profile Statistics</h3>
+<div class="grid">
+<div class="stat"><small>Username</small><div class="value" id="name">—</div></div>
+<div class="stat"><small>Followers</small><div class="value" id="followers">—</div></div>
+</div>
+<label>Enter publicly visible follower count</label>
+<input id="followerInput" type="number" min="0" placeholder="Followers">
+<button onclick="update()">Update Statistics</button>
+</div>
+
+<div class="card">
+<h3>Post Analytics</h3>
+<input id="postName" placeholder="Post name or date">
+<select id="postType">
+<option>Post</option>
+<option>Reel</option>
+<option>Carousel</option>
+</select>
+<input id="likes" type="number" min="0" placeholder="Likes">
+<input id="comments" type="number" min="0" placeholder="Comments">
+<input id="views" type="number" min="0" placeholder="Views (optional)">
+<button onclick="addPost()">Add Post</button>
+<div class="scroll">
+<table>
+<thead><tr><th>Post</th><th>Likes</th><th>Comments</th><th>Views</th><th>Action</th></tr></thead>
+<tbody id="postTable"></tbody>
+</table>
+</div>
+</div>
+
+<div class="card">
+<h3>Engagement Dashboard</h3>
+<div class="grid">
+<div class="stat"><small>Total Posts</small><div class="value" id="totalPosts">0</div></div>
+<div class="stat"><small>Total Likes</small><div class="value" id="totalLikes">0</div></div>
+<div class="stat"><small>Total Comments</small><div class="value" id="totalComments">0</div></div>
+<div class="stat"><small>Average Engagement</small><div class="value" id="engagement">—</div></div>
+</div>
+<p class="notice">Engagement rate = average likes and comments per post divided by followers × 100.</p>
+</div>
+
+<div class="card">
+<h3>Post Performance Chart</h3>
+<div id="chart">Add posts to view comparison.</div>
+</div>
+
+<div class="card">
+<h3>Export Analysis</h3>
+<button onclick="exportCSV()">Download CSV Report</button>
+<button class="secondary" onclick="exportJSON()">Download JSON Backup</button>
+<input type="file" id="importFile" accept=".json" onchange="importJSON(event)">
+<button class="secondary" onclick="clearAll()">Clear Dashboard</button>
+</div>
+
+<p class="notice">InstaScope analyzes manually entered or lawfully obtained public information. It does not access private accounts, messages, passwords or hidden activity.</p>
+
+<script>
+let posts=[];
+let currentUser="";
+
+function getUser(){
+ let u=document.getElementById("username").value.trim().replace(/^@/,"");
+ return /^[a-zA-Z0-9._]{1,30}$/.test(u)?u:null;
+}
+
+function analyze(){
+ let u=getUser();
+ if(!u){message.textContent="Enter a valid username.";return;}
+ currentUser=u;
+ name.textContent="@"+u;
+ message.textContent="Username validated successfully.";
+}
+
+function openProfile(){
+ let u=getUser();
+ if(!u){message.textContent="Enter a valid username first.";return;}
+ window.open("https://www.instagram.com/"+u+"/","_blank","noopener");
+}
+
+function update(){
+ let f=Number(followerInput.value);
+ if(!followerInput.value||f<0){message.textContent="Enter a valid follower count.";return;}
+ followers.textContent=f.toLocaleString();
+ render();
+}
+
+function addPost(){
+ if(!getUser()){message.textContent="Enter a username first.";return;}
+ let l=Number(likes.value),c=Number(comments.value),v=Number(views.value);
+ if(!likes.value||!comments.value||l<0||c<0||v<0){message.textContent="Enter valid post metrics.";return;}
+ posts.push({
+ name:postName.value.trim()||"Post "+(posts.length+1),
+ type:postType.value,likes:l,comments:c,views:v
+ });
+ postName.value="";likes.value="";comments.value="";views.value="";
+ message.textContent="Post added successfully.";
+ render();
+}
+
+function render(){
+ let table=document.getElementById("postTable");
+ table.innerHTML="";
+ posts.forEach((p,i)=>{
+ let tr=document.createElement("tr");
+ [p.name+" ("+p.type+")",p.likes,p.comments,p.views||"—"].forEach(x=>{
+ let td=document.createElement("td");td.textContent=x;tr.appendChild(td);
+ });
+ let td=document.createElement("td"),b=document.createElement("button");
+ b.textContent="Delete";b.className="secondary";
+ b.onclick=()=>{posts.splice(i,1);render();};
+ td.appendChild(b);tr.appendChild(td);table.appendChild(tr);
+ });
+ let tl=posts.reduce((a,p)=>a+p.likes,0);
+ let tc=posts.reduce((a,p)=>a+p.comments,0);
+ let f=Number(followerInput.value);
+ totalPosts.textContent=posts.length;
+ totalLikes.textContent=tl.toLocaleString();
+ totalComments.textContent=tc.toLocaleString();
+ engagement.textContent=f&&posts.length?
+ (((tl+tc)/posts.length/f)*100).toFixed(2)+"%":"—";
+
+ let max=Math.max(1,...posts.map(p=>p.likes));
+ chart.innerHTML=posts.length?posts.map(p=>
+ "<p>"+escapeHTML(p.name)+"</p><div class='bar' style='width:"+
+ (p.likes/max*100)+"%'></div><small>"+p.likes+" likes</small>"
+ ).join(""):"Add posts to view comparison.";
+}
+
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function exportCSV(){
+ if(!posts.length){message.textContent="No posts to export.";return;}
+ let rows=[["Username","Post","Type","Likes","Comments","Views"],
+ ...posts.map(p=>[currentUser,p.name,p.type,p.likes,p.comments,p.views])];
+ let csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n");
+ download("instascope-report.csv",csv,"text/csv");
+}
+
+function exportJSON(){
+ let data={username:getUser(),followers:Number(followerInput.value)||0,posts};
+ download("instascope-backup.json",JSON.stringify(data,null,2),"application/json");
+}
+
+function importJSON(e){
+ let file=e.target.files[0];if(!file)return;
+ let reader=new FileReader();
+ reader.onload=()=>{
+ try{
+ let d=JSON.parse(reader.result);
+ if(!Array.isArray(d.posts))throw Error();
+ posts=d.posts.map(p=>({
+ name:String(p.name||"Post"),type:String(p.type||"Post"),
+ likes:Math.max(0,Number(p.likes)||0),
+ comments:Math.max(0,Number(p.comments)||0),
+ views:Math.max(0,Number(p.views)||0)
+ }));
+ if(d.username)username.value=d.username;
+ if(d.followers)followerInput.value=d.followers;
+ analyze();update();render();
+ message.textContent="Backup imported successfully.";
+ }catch(err){message.textContent="Invalid backup file.";}
+ };
+ reader.readAsText(file);e.target.value="";
+}
+
+function download(filename,content,type){
+ let a=document.createElement("a");
+ let url=URL.createObjectURL(new Blob([content],{type}));
+ a.href=url;a.download=filename;a.click();
+ URL.revokeObjectURL(url);
+}
+
+function clearAll(){
+ if(!confirm("Clear all dashboard data?"))return;
+ posts=[];currentUser="";
+ username.value="";followerInput.value="";
+ name.textContent="—";followers.textContent="—";
+ message.textContent="Dashboard cleared.";render();
+}
+render();
+</script>
+</body>
+</html>
